@@ -1,9 +1,9 @@
 {
  "as_of": "2026-12-04",
- "generated": "2026-12-05T19:09+05:30",
- "scanned": 751,
+ "generated": "2026-12-06T19:20+05:30",
+ "scanned": 750,
  "fno_count": 213,
- "too_little_history": 4,
+ "too_little_history": 3,
  "source": "NSE CM bhavcopy (nsearchives)",
  "rules": {
   "strict": {
