@@ -78,7 +78,73 @@
 .xnav-sep{ width:1px; align-self:stretch; margin:2px 6px; min-height:16px;
            background:var(--border, var(--line, #24272e)); opacity:0.8; }
 @media (max-width:640px){ .xnav-sep{ display:none; } }
+
+/* ── floating commodity tickers (top right, always visible) ─────────
+   Brent, spot gold, spot silver in USD. Prices come straight from the
+   browser: TradingView's public scanner (CORS-open), with gold-api.com as
+   a fallback for the two metals. Refreshed every 30 s while the tab is
+   visible. "closed" = the market is out of session; the time shown is
+   the last tick, not the fetch. */
+.cmdty{position:fixed;top:10px;right:14px;z-index:40;display:flex;gap:6px;pointer-events:none}
+.cmdty .bx{pointer-events:auto;min-width:104px;padding:6px 10px;border-radius:8px;
+  background:rgba(22,24,29,.94);border:1px solid var(--line);backdrop-filter:blur(8px);
+  box-shadow:0 4px 14px rgba(0,0,0,.35);font-variant-numeric:tabular-nums;line-height:1.2}
+.cmdty .lb{color:var(--dim);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;
+  display:flex;justify-content:space-between;gap:6px}
+.cmdty .lb i{font-style:normal;font-weight:500;text-transform:none;letter-spacing:0}
+.cmdty .px{font-size:15px;font-weight:600;color:var(--fg);margin-top:2px}
+.cmdty .ch{font-size:11px;margin-top:1px}
+.cmdty .tm{font-size:9.5px;color:var(--dim);margin-top:1px}
+@media (max-width:1150px){ header{padding-top:66px} }   /* nav would run under the boxes */
+@media (max-width:760px){
+  .cmdty{left:10px;right:10px;top:8px;justify-content:flex-end}
+  .cmdty .bx{flex:1;min-width:0;padding:5px 8px}
+  .cmdty .px{font-size:13px}
+  .cmdty .lb i,.cmdty .lb .long{display:none}
+  .cmdty .tm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header{padding-top:82px}
+}
 </style>
+<div class="cmdty" id="cmdty" aria-label="Commodity prices">
+  <div class="bx" data-k="brent"><div class="lb">Brent <i>$/bbl</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
+  <div class="bx" data-k="gold"><div class="lb">Gold<span class="long"> spot</span> <i>$/oz</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
+  <div class="bx" data-k="silver"><div class="lb">Silver<span class="long"> spot</span> <i>$/oz</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
+</div>
+<script>
+(function(){
+  const Q={brent:{tv:"TVC:UKOIL",dp:2},gold:{tv:"OANDA:XAUUSD",ga:"XAU",dp:2},silver:{tv:"OANDA:XAGUSD",ga:"XAG",dp:3}};
+  const fmt=(v,dp)=>v.toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp});
+  const istDay=t=>new Date(t).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"});
+  const ist=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:false,
+      ...(istDay(t)===istDay(Date.now())?{}:{day:"2-digit",month:"short"})});
+  async function tv(sym){
+    const r=await fetch("https://scanner.tradingview.com/symbol?symbol="+encodeURIComponent(sym)+"&fields=close,change,update_time,current_session",{cache:"no-store"});
+    if(!r.ok) throw r.status; const d=await r.json(); if(typeof d.close!=="number") throw "no price";
+    return {px:d.close,ch:d.change,t:d.update_time?d.update_time*1000:null,open:d.current_session==="market"};
+  }
+  async function ga(sym){
+    const r=await fetch("https://api.gold-api.com/price/"+sym,{cache:"no-store"});
+    if(!r.ok) throw r.status; const d=await r.json();
+    return {px:d.price,ch:null,t:Date.parse(d.updatedAt)||null,open:null};
+  }
+  function paint(k,q,err){
+    const b=document.querySelector('.cmdty [data-k="'+k+'"]'); if(!b) return;
+    const px=b.querySelector(".px"),ch=b.querySelector(".ch"),tm=b.querySelector(".tm");
+    if(err){ if(px.textContent==="…"){px.textContent="—";tm.textContent="unavailable";} return; }
+    px.textContent=fmt(q.px,Q[k].dp);
+    if(typeof q.ch==="number"){ch.textContent=(q.ch>=0?"▲ +":"▼ ")+q.ch.toFixed(2)+"%";ch.className="ch "+(q.ch>=0?"pos":"neg");}
+    else {ch.textContent="\u00a0";ch.className="ch";}
+    tm.textContent=(q.open===false?"closed ":"")+(q.t?ist(q.t)+" IST":"");
+  }
+  async function one(k){
+    try{ paint(k,await tv(Q[k].tv)); }
+    catch(e){ if(Q[k].ga){ try{ paint(k,await ga(Q[k].ga)); return; }catch(_){} } paint(k,null,true); }
+  }
+  function tick(){ if(document.visibilityState==="hidden") return; Object.keys(Q).forEach(one); }
+  tick(); setInterval(tick,30000);
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") tick(); });
+})();
+</script>
 <header>
   <h1>F&amp;O Rollover Sheet</h1>
   <nav class="xnav">
